@@ -1,0 +1,40 @@
+{
+  "applications": {
+    "spinelgems": {
+      "from": "ruby:3.4-bookworm",
+      "buildMemoryMiB": 3072,
+      "buildDiskMiB": 6144,
+      "buildCpus": 2,
+      "build": {
+        "steps": [
+          {
+            "name": "packages",
+            "inputs": [],
+            "as": "root",
+            "run": "set -eu\nsed -i 's|http://deb.debian.org|https://deb.debian.org|g' /etc/apt/sources.list.d/debian.sources\napt-get update\napt-get install -y --no-install-recommends sqlite3 libsqlite3-dev libpq-dev pkg-config"
+          },
+          {
+            "name": "compiler",
+            "inputs": [],
+            "as": "root",
+            "run": "set -eu\nexport PATH=/usr/local/bin:$PATH\ngit init -q /opt/spinel\ncd /opt/spinel\ngit fetch --depth=1 --no-tags https://github.com/matz/spinel.git cc94707765c376e507ebac1ac2d902ac765c6da5\ngit checkout -q --detach FETCH_HEAD\nmake deps\nmake -j2 LTO=0 BOOTSTRAP_CFLAGS=-O0 all"
+          },
+          {
+            "name": "tep",
+            "inputs": [],
+            "as": "root",
+            "run": "set -eu\nexport PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel\ngit init -q /opt/tep\ncd /opt/tep\ngit fetch --depth=1 --no-tags https://github.com/OriPekelman/tep.git af497ca1eaeb42b6337d6e3ea99e43b10b57bd10\ngit checkout -q --detach FETCH_HEAD\nmake helper"
+          },
+          {
+            "name": "site",
+            "run": "set -eu\nexport PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel\nruby exe/spinel-compat build-site --out public\nruby exe/spinel-compat build-db --out public/catalog.db\n/opt/tep/bin/tep build app/serve.rb -o serve_bin\ntest -x serve_bin"
+          }
+        ]
+      },
+      "start": "exec ./serve_bin -p \"$PORT\"",
+      "expose": {
+        "http": 8080
+      }
+    }
+  }
+}

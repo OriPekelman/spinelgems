@@ -23,26 +23,25 @@ applications:
             export PATH=/usr/local/bin:$PATH
             git init -q /opt/spinel
             cd /opt/spinel
-            git fetch --depth=1 --no-tags https://github.com/matz/spinel.git cc94707765c376e507ebac1ac2d902ac765c6da5
+            git fetch --depth=1 --no-tags https://github.com/matz/spinel.git 2814693f6e86b5c0427d9e7a0a7464eba462c64f
             git checkout -q --detach FETCH_HEAD
             make deps
-            # Skip optimization of the bootstrap tools only.
-            make -j2 LTO=0 BOOTSTRAP_CFLAGS=-O0 all
+            make -j2 all
         - name: tep
           inputs: []
           as: root
           run: |-
             set -eu
-            export PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel
+            export PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/bin/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel
             git init -q /opt/tep
             cd /opt/tep
-            git fetch --depth=1 --no-tags https://github.com/OriPekelman/tep.git af497ca1eaeb42b6337d6e3ea99e43b10b57bd10
+            git fetch --depth=1 --no-tags https://github.com/OriPekelman/tep.git 2ae7bed5acf3a781dd0bb8fa992c1c2899d8a5c7
             git checkout -q --detach FETCH_HEAD
             make helper
         - name: site
           run: |-
             set -eu
-            export PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel
+            export PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/bin/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel
             ruby exe/spinel-compat build-site --out public
             ruby exe/spinel-compat build-db --out public/catalog.db
             /opt/tep/bin/tep build app/serve.rb -o serve_bin

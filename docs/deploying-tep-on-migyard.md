@@ -7,17 +7,15 @@ import. A new survey requires a new build.
 
 ## Build
 
-Use a native ARM64 builder for the cold build. On an emulated ARM64
-builder the Ruby bootstrap exhausted the 30-minute step deadline. If
-`my env why` reports `build.deadline` during that step, check the build
-placement before retrying.
+Prefer a native ARM64 builder for the cold build. Check placement in
+the build operation if a compiler step hits its deadline.
 
 The first three steps have no source inputs. Migyard can reuse the
 installed packages, Spinel compiler and Tep helper across site changes.
-Update the two Git revisions together. The helper links against Spinel's
-runtime, so an unmatched pair can compile individually and fail at link
-time. Only the bootstrap compiler skips optimization to keep cold builds
-short. The site binary uses Spinel's usual compiler settings.
+Update the two Git revisions together. Tep 0.12.0 pins Spinel 2026.10.25
+and includes the fix for HTTP Content-Length on UTF-8 responses. Older
+servers counted characters and could trigger a 502 at a strict proxy
+even when a direct request appeared to succeed.
 
 The last step builds the static pages and SQLite catalog under CRuby,
 then compiles `app/serve.rb`. The build must produce an executable

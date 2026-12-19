@@ -20,6 +20,11 @@ check() {
     echo "$path returned HTTP $status" >&2
     exit 1
   fi
+  # A UTF-8 length undercount can truncate a 200 response after its title.
+  case "$path" in
+    /assets/style.css) ;;
+    *) set -- "$@" "</html>" ;;
+  esac
   for expected do
     if ! grep -Fq -- "$expected" "$tmp/page"; then
       echo "$path missing $expected" >&2

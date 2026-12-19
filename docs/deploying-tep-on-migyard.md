@@ -7,6 +7,11 @@ import. A new survey requires a new build.
 
 ## Build
 
+Use a native ARM64 builder for the cold build. On an emulated ARM64
+builder the Ruby bootstrap exhausted the 30-minute step deadline. If
+`my env why` reports `build.deadline` during that step, check the build
+placement before retrying.
+
 The first three steps have no source inputs. Migyard can reuse the
 installed packages, Spinel compiler and Tep helper across site changes.
 Update the two Git revisions together. The helper links against Spinel's

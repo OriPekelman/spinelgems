@@ -33,25 +33,24 @@ organization. Replace ORG with the organization name.
 my deploy --project ORG/spinelgems --env main
 ```
 
-Check the preview URL before attaching any domain. Compare the survey
-count and revision on the homepage with the committed survey, then
-check a search, a detail page, an escaped missing name and static files.
+For a private preview, keep this forward open in a separate terminal.
 
 ```sh
-set -eu
-: "${PREVIEW_URL:?Set PREVIEW_URL to the preview origin without a trailing slash}"
-check() {
-  page=$(curl -fsS --max-time 30 "$PREVIEW_URL$1")
-  printf '%s\n' "$page" | grep -F "$2" >/dev/null
-}
-check / 'gems surveyed'
-check '/catalog?q=rake' '/gem?name=rake"'
-check '/gem?name=rake' '<h1>rake '
-check '/gem?name=%3Cmissing%3E' '&lt;missing&gt;'
-check /assets/style.css '{'
-check /history.html '<html'
-check /load-bearing.html '<html'
+my forward ORG/spinelgems/main spinelgems:8080 --bind 127.0.0.1 --port 24799
 ```
+
+From the deployed checkout, build a reference catalog with Ruby and
+the SQLite CLI. Check the survey count, revision, rake version, search,
+escaping and static assets before attaching any domain.
+
+```sh
+mkdir -p tmp
+ruby exe/spinel-compat build-db --out tmp/preview-reference.db
+bin/check-preview.sh http://127.0.0.1:24799 tmp/preview-reference.db
+```
+
+Repeat the check against the HTTPS origin to cover routing and TLS.
+The forward reaches the application directly.
 
 Keep the old origin available through cutover. Verify TLS for the apex
 and www, the www redirect to the apex, and the same checks through

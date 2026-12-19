@@ -37,6 +37,7 @@ applications:
             cd /opt/tep
             git fetch --depth=1 --no-tags https://github.com/OriPekelman/tep.git 2ae7bed5acf3a781dd0bb8fa992c1c2899d8a5c7
             git checkout -q --detach FETCH_HEAD
+            gem install --no-document spinel_kit -v 0.3.1
             make helper
         - name: site
           run: |-
@@ -44,6 +45,7 @@ applications:
             export PATH=/usr/local/bin:$PATH SPINEL=/opt/spinel/bin/spinel TEP_SKIP_SPINEL_FRESH=1 TEP_SPINEL_DIR=/opt/spinel
             ruby exe/spinel-compat build-site --out public
             ruby exe/spinel-compat build-db --out public/catalog.db
+            export TEP_SQLITE_O=/opt/tep/tep/tep_sqlite.o TEP_PG_O=/opt/tep/tep/tep_pg.o
             /opt/tep/bin/tep build app/serve.rb -o serve_bin
             test -x serve_bin
     start: "exec ./serve_bin -p \"$PORT\""

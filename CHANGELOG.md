@@ -14,6 +14,17 @@ project aims to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html
   `vendor/spinel/spinel-flags` itself; older tep builds without them.
 
 ### Changed
+- **The probe and the verifier give Spinel the gem's own require root**
+  (`-I <gem>/lib`, or the package root for the spin shape), as the CRuby
+  reference run always had. Since Spinel 2026.11.29 a plain
+  `require "gem/part"` the compiler cannot find is no longer skipped: the
+  compile refuses it, or the program raises `LoadError` when it runs. Without
+  the root the harness lost 389 ★ and 1,213 `loaded` to our own invocation.
+  A verdict now means "with the gem's lib on the search path". `vendor`'s
+  `spinel-flags` does not emit `-I` yet: the engine scaffolds pin (`60070a6`)
+  does not accept it.
+- The probe's `needs:` notes also read the new spelling of an unresolved
+  require (`cannot load such file -- x`).
 - **`install-engine` defaults to Spinel release 2026.10.25** (`2814693f`).
   Scaffolded projects still pin `60070a6`, the engine the released tep gem
   is known to build a working app with.

@@ -76,8 +76,8 @@ concrete:
   `version.rb`, then lazily autoloads `client.rb` (Faraday), `collections.rb`,
   etc. The smoke printed `Qdrant::VERSION`. So "verified" meant *the version
   constant resolves* — the client/transport code never compiled.
-- Spinel has **no load path**, so a plain `require "gem/sub"` is silently
-  ignored. A gem like `glicko2` whose `glicko2.rb` does `require "glicko2/rating"`
+- At the time, Spinel was given **no load path**, so a plain `require "gem/sub"` was silently
+  ignored (since the 2026.11.29 reprobe the verifier and the probe pass the gem's own `lib/` as `-I`; see CHANGELOG). A gem like `glicko2` whose `glicko2.rb` does `require "glicko2/rating"`
   loads only its top-level constants under Spinel; `Glicko2::Rating` et al. never
   exist. The entrypoint smoke still "verified" it.
 

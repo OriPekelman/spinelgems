@@ -32,11 +32,14 @@ module Bundler
       # An unsupported *call* — the strongest, most precise signal, and the one
       # that's forward-compatible (names the exact feature Spinel lacks today).
       UNRESOLVED_CALL = /cannot resolve call to '([^']+)'/.freeze
-      # A `require "x"` Spinel couldn't follow. Spinel has no load path (plain
-      # require resolves only against <spinel>/lib), so a gem's own split files
-      # and stdlib deps surface here. Informational, NOT a standalone reject:
-      # it's as often a probe limitation as a real incompatibility.
-      UNRESOLVED_REQUIRE = /require "([^"]+)" could not be resolved/.freeze
+      # A `require "x"` Spinel couldn't follow. The probe gives the compiler the
+      # gem's own lib/ as a search root (`-I`, see run_spinel), so the gem's
+      # split files resolve; what surfaces here is another gem or a stdlib
+      # Spinel doesn't ship. Informational, NOT a standalone reject. Two
+      # spellings: the older `require "x" could not be resolved`, and since
+      # 2026.11.29 `cannot load such file -- x (the require raises LoadError
+      # when it runs)`.
+      UNRESOLVED_REQUIRE = /require "([^"]+)" could not be resolved|cannot load such file -- ([^\s(]+)/.freeze
       # Since the #1383 fix, an unresolvable plain `require` no longer warns +
       # continues (exit 0) — it's emitted as an unsupported CallNode and the
       # compile EXITS NON-ZERO. On the whole 189k corpus that turned ~thousands
@@ -195,14 +198,14 @@ module Bundler
         detail = nil           # the first `spinel:` refusal line, verbatim
         Dir.mktmpdir do |tmp|
           entries.each do |f|
-            out, ok, hit_timeout = run_spinel(f, File.join(tmp, "out.c"))
+            out, ok, hit_timeout = run_spinel(f, File.join(tmp, "out.c"), search_root(dir))
             exit_ok &&= ok
             timed_out ||= hit_timeout
             analyze_failed ||= out =~ ANALYZE_FAILED ? true : false
             require_fail ||= out =~ REQUIRE_CALL_FAIL ? true : false
             hard_error ||= out =~ HARD_COMPILE_ERROR ? true : false
             out.scan(UNRESOLVED_CALL) { |m| calls << m[0] }
-            out.scan(UNRESOLVED_REQUIRE) { |m| requires << m[0] }
+            out.scan(UNRESOLVED_REQUIRE) { |m| requires << (m[0] || m[1]) }
             detail ||= first_spinel_line(out, dir)
           end
         end
@@ -233,8 +236,15 @@ module Bundler
       # that forks spinel_analyze, so on timeout we KILL the whole process group
       # (pgroup: true makes the child its own group leader) — killing just the
       # spinel pid would orphan the spinning analyzer.
-      def run_spinel(file, out_c)
-        Open3.popen2e(@engine.bin, "-c", file, "-o", out_c, pgroup: true) do |stdin, out_io, wait_thr|
+      #
+      # `-I ROOT` gives the compiler the gem's own require root, as `ruby -I lib`
+      # does. Until 2026.11.29 a plain `require "gem/part"` it could not find
+      # was skipped; now the compile refuses it or the program raises LoadError,
+      # so probing without the root measures our invocation, not the gem.
+      def run_spinel(file, out_c, root = nil)
+        args = [@engine.bin, "-c", file, "-o", out_c]
+        args += ["-I", root] if root
+        Open3.popen2e(*args, pgroup: true) do |stdin, out_io, wait_thr|
           stdin.close
           output = +""
           reader = Thread.new { output << out_io.read }
@@ -296,6 +306,15 @@ module Bundler
       # Risks from the static source scan (exclude the `needs:` require notes).
       def static_only_risks(risks)
         risks.reject { |r| r.start_with?("needs:") }
+      end
+
+      # The gem's require root, given to the compiler as `-I`: lib/, or the
+      # package root for the spin shape. nil when there is none.
+      def search_root(dir)
+        return dir if File.exist?(File.join(dir, "spin.toml"))
+
+        lib = File.join(dir, "lib")
+        File.directory?(lib) ? lib : nil
       end
 
       # The gem's conventional require targets: lib/<name>.rb, else top-level

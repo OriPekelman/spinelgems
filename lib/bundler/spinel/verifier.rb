@@ -50,7 +50,7 @@ module Bundler
         File.write(harness, harness_source(gem_name, dir, smoke, full))
 
         ruby_out, ruby_err, ruby_ok = run_ruby(harness, dir)
-        spin_out, spin_err, spin_ok = run_spinel(harness, rbs_root)
+        spin_out, spin_err, spin_ok = run_spinel(harness, rbs_root, include_root(dir))
 
         verdict, reasons = classify(ruby_ok, spin_ok, ruby_out, spin_out, spin_err, behavior: !smoke.nil?)
         # Tag *why* (the spinelgems#4 usability rubric) so a failure says what it'd
@@ -136,8 +136,8 @@ module Bundler
 
       # require_relative resolves against the harness's own dir (the gem root),
       # and Spinel inlines it — so this follows require_relative-split gems
-      # natively. (Plain `require "gem/part"` gems still under-resolve; that's the
-      # documented load-path limitation.)
+      # natively. Plain `require "gem/part"` resolves through the `-I` root
+      # run_spinel passes (see include_root).
       def harness_source(gem_name, dir, smoke, full = false)
         entry = entrypoint(gem_name, dir)
         body = smoke ? File.read(smoke) : %{puts "spinel-verify: loaded #{gem_name}"}
@@ -206,14 +206,20 @@ module Bundler
         nil
       end
 
-      # CRuby is the reference: give it the gem's own lib/ on the load path so a
-      # gem's internal plain `require "<gem>/part"` resolves naturally. Spinel
-      # gets no such help (no load path is its real constraint) — so a gem that
-      # *needs* the load path diverges and is correctly rejected, rather than
-      # failing under CRuby too and looking like a broken smoke.
+      # Both sides get the gem's own require root (`-I`), so a gem's internal
+      # plain `require "<gem>/part"` resolves the same way under CRuby and under
+      # Spinel. Spinel used to get no such help, on the premise that it has no
+      # load path; it has `-I`, and since 2026.11.29 a require it cannot find
+      # raises LoadError when the program runs instead of being skipped, so
+      # withholding the root rejected ~1,600 gems for our invocation alone.
+      # Another gem's files are still not on the path: a gem that needs a
+      # dependency fails under both and lands as `needs-dep`.
+      def include_root(dir)
+        spin_shape?(dir) ? dir : File.join(dir, "lib")
+      end
+
       def run_ruby(file, dir)
-        inc = spin_shape?(dir) ? dir : File.join(dir, "lib")
-        out, err, st = Open3.capture3("ruby", "-I", inc, file)
+        out, err, st = Open3.capture3("ruby", "-I", include_root(dir), file)
         [out, err, st.success?]
       end
 
@@ -224,9 +230,10 @@ module Bundler
         Dir[File.join(sig, "**", "*.rbs")].empty? ? nil : sig
       end
 
-      def run_spinel(file, rbs_root = nil)
+      def run_spinel(file, rbs_root = nil, inc = nil)
         bin = file.sub(/\.rb$/, ".bin")
         args = [@engine.bin, file, "-o", bin]
+        args += ["-I", inc] if inc && File.directory?(inc)
         args += ["--rbs", rbs_root] if rbs_root
         _, cerr, cst = Open3.capture3(*args)
         return ["", cerr, false] unless cst.success? && File.executable?(bin)

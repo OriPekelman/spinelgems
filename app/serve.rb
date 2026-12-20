@@ -1,4 +1,4 @@
-# spinelgems.org — served by a Spinel-compiled Tep binary on Upsun.
+# spinelgems.org — served by a Spinel-compiled Tep binary on Migyard.
 #
 #   tep build app/serve.rb -o serve_bin ;  ./serve_bin -p $PORT
 #
@@ -52,13 +52,7 @@ class V
     "<path d=\"M18 3l4 6-10 13z\" fill=\"#d42b2b\"/>" +
     "<path d=\"M6 3h12l-6 6z\" fill=\"#e86a6a\"/></svg> " +
     "<a href=\"https://github.com/matz/spinel\">Spinel</a>-compiled Ruby</span>" +
-    "<span class=by>Built with <a href=\"https://github.com/OriPekelman/tep\">Tep</a></span>" +
-    "<span class=by><svg width=16 height=16 viewBox=\"0 0 24 24\" aria-hidden=true>" +
-    "<circle cx=12 cy=12 r=4.4 fill=\"#ff6b57\"/>" +
-    "<g stroke=\"#ff6b57\" stroke-width=1.7 stroke-linecap=round>" +
-    "<path d=\"M12 2.2v2.6\"/><path d=\"M12 19.2v2.6\"/><path d=\"M2.2 12h2.6\"/><path d=\"M19.2 12h2.6\"/>" +
-    "<path d=\"M5.1 5.1l1.8 1.8\"/><path d=\"M17.1 17.1l1.8 1.8\"/><path d=\"M18.9 5.1l-1.8 1.8\"/><path d=\"M6.9 17.1l-1.8 1.8\"/></g></svg> " +
-    "Hosted on <a href=\"https://upsun.com\">Upsun</a></span></div>" +
+    "<span class=by>Built with <a href=\"https://github.com/OriPekelman/tep\">Tep</a></span></div>" +
     "<p class=foot-note>Pre-release &middot; verdicts keyed on the Spinel engine revision &middot; " +
     "<a href=\"https://github.com/OriPekelman/spinelgems\">source on GitHub</a></p></div></footer>"
   end

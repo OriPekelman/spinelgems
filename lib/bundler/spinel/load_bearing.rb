@@ -12,10 +12,10 @@ module Bundler
       DATA = File.expand_path("../../../harness/load-bearing/targets.tsv", __dir__)
       GLYPH = Site::GLYPH
 
-      # Buildability snapshot @ 2814693f / release 2026.10.25 (192,038 corpus).
-      BUILDABLE = 88_126
-      BLOCKED   = 45_242
-      REJECTED  = 59_016
+      # Buildability snapshot @ 355f03cb / release 2026.11.29 (192,038 corpus).
+      BUILDABLE = 74_735
+      BLOCKED   = 33_840
+      REJECTED  = 83_809
 
       def initialize(data = DATA) = (@data = data)
 

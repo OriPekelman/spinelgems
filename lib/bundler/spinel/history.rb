@@ -328,6 +328,40 @@ module Bundler
                 "<a href=\"https://github.com/matz/spinel/issues/11626\">#11626</a>. " \
                 "Canonical ★572 · loaded 1,780 · clean 85,250 · risky 45,420 · rejected 59,016. Buildable 88,126 " \
                 "(+1,450; edges unchanged — cache-only reprobe)." },
+        { rev: "355f03cb", date: "2026-12-21",
+          commit: "The third dated release: " \
+                  "<a href=\"https://github.com/matz/spinel/releases/tag/2026.11.29\"><code>2026.11.29</code></a> " \
+                  "(2814693f → 355f03cb). One change in it forced a change in how we measure: a plain " \
+                  "<code>require \"gem/part\"</code> that the compiler cannot find is no longer skipped. " \
+                  "The compile is refused, or the program raises <code>LoadError</code> when the " \
+                  "<code>require</code> runs. Spinel takes a search path with <code>-I</code>, so the probe " \
+                  "and the harness now pass the gem's own <code>lib/</code>.",
+          file: "survey-355f03cb/compat.jsonl",
+          note: "<strong>The largest drop the catalog has recorded, and it comes from our measurement, not from " \
+                "the compiler.</strong> Until this cycle the static probe compiled a gem's entry file and Spinel " \
+                "skipped every <code>require</code> of the gem's other files that it could not resolve, so " \
+                "<code>clean</code> often meant only that the entry file compiled. With <code>-I lib</code> the " \
+                "whole gem is compiled. Of 192,038 gems, <strong>33,557 changed verdict (17.5%)</strong>: " \
+                "29,174 got worse and 4,383 improved; <code>rejected</code> grows by 24,793. " \
+                "To separate the two causes we ran the new probe on the <em>previous</em> engine over a " \
+                "10,103-gem sample: on the old engine, compiling the whole gem moves <code>rejected</code> from " \
+                "3,150 to 4,603 (+46%); on the same whole-gem basis the new release then moves it from 4,603 " \
+                "down to 4,487 and <code>clean</code> from 3,979 up to 4,113. So like for like the release is " \
+                "an improvement of about 2.5% fewer rejections, and the earlier catalogs overstated static " \
+                "compatibility by roughly a seventh of the corpus. The compiler's own messages on the 23,530 " \
+                "gems that whole-gem compilation newly rejects: a method no class in the program defines " \
+                "(2,989, mostly a dependency that a single-gem probe does not vendor), a file that requires " \
+                "its gem's own entry file again (2,377, refused &ldquo;for now&rdquo;), a stdlib constant used " \
+                "without its <code>require</code> (about 5,500 across json, pathname, stringio, cgi, digest, " \
+                "securerandom, erb, base64, tempfile), and documented refusals of dynamic constructs " \
+                "(non-literal <code>define_method</code>, subclassing a core class, <code>Object#extend</code>, " \
+                "refinements). 643 probes timed out; rerun at low parallelism, 91 completed (32 of them " \
+                "compile) and 552 still exceed the limit, against 227 last cycle, because the programs are " \
+                "now larger. On the behaviour side ★ goes <strong>572 → 602</strong> (69 gained, 39 lost) and " \
+                "139 gems fall from <code>loaded</code> to <code>rejected</code>; most of the 178 losses are " \
+                "build errors in files the old engine never loaded, and we have not read them one by one. " \
+                "Canonical ★602 · loaded 1,681 · clean 77,570 · risky 28,376 · rejected 83,809. " \
+                "Buildable 74,735 (−13,391; edges unchanged — cache-only reprobe)." },
       ].freeze
 
       ORDER = %w[clean risky rejected].freeze

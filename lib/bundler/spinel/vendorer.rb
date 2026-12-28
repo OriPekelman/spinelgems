@@ -154,9 +154,27 @@ module Bundler
         # sig/ rides along with lib/: a gem's shipped *.rbs is its type root
         # under Spinel (spinelgems#13) — verify --dir on the vendored copy
         # auto-detects it, and vendor() aggregates one --rbs root from all gems.
-        %w[lib sig].each do |sub|
-          s = File.join(src, sub)
-          FileUtils.cp_r(s, dest) if File.directory?(s)
+        sig = File.join(src, "sig")
+        FileUtils.cp_r(sig, dest) if File.directory?(sig)
+
+        name = File.basename(dest)
+        lib = File.join(dest, "lib")
+        if File.directory?(File.join(src, "lib"))
+          FileUtils.cp_r(File.join(src, "lib"), dest)
+        elsif File.file?(File.join(src, "spin.toml"))
+          # Normalize Spin's root layout to the same load path as a lib/ gem.
+          # A path source may also contain tests, build output and the vendor tree.
+          entry = [name.tr("-", "_"), name].find { |n| File.file?(File.join(src, "#{n}.rb")) }
+          if entry
+            FileUtils.mkdir_p(lib)
+            FileUtils.cp(File.join(src, "#{entry}.rb"), lib)
+            namespace = File.join(src, entry)
+            FileUtils.cp_r(namespace, lib) if File.directory?(namespace)
+          end
+        end
+
+        unless Dir.glob("**/*.rb", base: lib).any? { |path| File.file?(File.join(lib, path)) }
+          raise Error, "#{name}: no Ruby files vendored from lib/ or a root-layout Spin package"
         end
       end
 

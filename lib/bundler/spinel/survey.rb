@@ -122,19 +122,17 @@ module Bundler
         end.sort_by { |call, c| [-c, call] }
       end
 
-      # Bucket a reason/risk for the roadmap histogram.
-      #   loadpath   no load path: `unresolved:require` + every `needs:<lib>`
-      #   metaprog   reflection Spinel won't support (Probe::RISK_TOKENS' vocab)
-      #   robustness analyzer failed / timed out — a compiler-hardening signal
-      #   cext       a C-extension gem, uncompilable
-      #   call       an unresolved core/stdlib call — a candidate feature
+      # Only the compiler's unresolved: diagnostics identify missing calls.
+      # Keep new probe and verifier statuses visible without ranking them.
       def category(reason)
-        return "loadpath"   if reason.start_with?("needs:") || reason == "unresolved:require"
-        return "robustness" if reason == "analyze-failed" || reason == "analyze-timeout"
-        return "cext"       if reason == "c-extension"
+        return "loadpath" if reason.start_with?("needs:") || %w[unresolved:require load-path:require].include?(reason)
+        return "discovery" if reason == "no-entrypoint"
+        return "robustness" if %w[analyze-failed analyze-timeout analyze-oom].include?(reason) || reason.start_with?("analyze-oom:")
+        return "cext" if reason == "c-extension"
+        return "metaprog" if METAPROG.include?(reason.delete_prefix("unresolved:"))
+        return "call" if reason.match?(/\Aunresolved:.+/)
 
-        base = reason.sub(/\Aunresolved:/, "")
-        METAPROG.include?(base) ? "metaprog" : "call"
+        "other"
       end
 
       def probe_one(name)
@@ -226,6 +224,8 @@ module Bundler
         lines << "| #{cats['metaprog']} | metaprogramming / reflection — out of scope |"
         lines << "| #{cats['loadpath']} | no load path: `require` + `needs:` — probe limitation |"
         lines << "| #{cats['robustness']} | analyzer failed / timed out — compiler hardening |"
+        lines << "| #{cats['discovery']} | no entrypoint found |"
+        lines << "| #{cats['other']} | other diagnostics |"
         lines << "| #{cats['cext']} | C extensions — uncompilable |"
         lines << ""
         lines << "## All blockers (top 100)"

@@ -130,5 +130,34 @@ Dir.mktmpdir("transitive-e2e") do |into|
   check(out == "consumer sees 84", "fixture loads under CRuby via deps.rb (got #{out.inspect})")
 end
 
+puts "root-layout spin packages load through deps.rb"
+Dir.mktmpdir("spin-root") do |dir|
+  Dir.chdir(dir) do
+    File.write("Gemfile", "gem 'demo-kit', path: 'src'\n")
+    File.write("Gemfile.lock", "PATH\n  remote: src\n  specs:\n    demo-kit (1.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  demo-kit!\n")
+    FileUtils.mkdir_p(%w[src/demo_kit src/test src/sig])
+    File.write("src/spin.toml", "[package]\nname = \"demo_kit\"\n")
+    File.write("src/demo_kit.rb", "require_relative 'demo_kit/version'\n")
+    File.write("src/demo_kit/version.rb", "module DemoKit; VERSION = 42; end\n")
+    File.write("src/test/unrelated.rb", "raise 'not package code'\n")
+    File.write("src/sig/demo.rbs", "module DemoKit\nend\n")
+    result = V.vendor(warn_incompatible: false)
+    check(result[:sig_gems] == ["demo-kit"], "keep the package signatures")
+    paths = Dir["vendor/spinel/demo-kit/**/*.rb"].sort
+    check(paths == %w[vendor/spinel/demo-kit/lib/demo_kit.rb vendor/spinel/demo-kit/lib/demo_kit/version.rb],
+          "copy the entry and its namespace only")
+    out = `ruby -r ./vendor/spinel/deps -e 'require "demo_kit/version"; print DemoKit::VERSION' 2>&1`
+    check(out == "42", "both the generated entry and plain require work")
+
+    FileUtils.rm("src/demo_kit.rb")
+    begin
+      V.vendor(into: "empty", warn_incompatible: false)
+      check(false, "reject missing package code")
+    rescue Bundler::Spinel::Error => e
+      check(e.message.include?("demo-kit") && !File.exist?("empty/deps.rb"), "name the empty package before writing deps.rb")
+    end
+  end
+end
+
 puts(@fails.zero? ? "\nALL PASS" : "\n#{@fails} FAILURE(S)")
 exit(@fails.zero? ? 0 : 1)

@@ -72,5 +72,45 @@ Dir.mktmpdir("gempkg") do |dir|
         "probe lib entrypoints unchanged")
 end
 
+puts "dashed gem with a nested entry"
+Dir.mktmpdir("gempkg") do |dir|
+  lib = File.join(dir, "lib")
+  FileUtils.mkdir_p(File.join(lib, "demo"))
+  nested = File.join(lib, "demo", "kit.rb")
+  File.write(nested, "module DemoKit; end\n")
+  check(p_.send(:entrypoints, dir, "demo-kit") == [nested], "probe finds lib/demo/kit.rb")
+  check(v.send(:entrypoint, "demo-kit", dir) == "lib/demo/kit", "verify finds the same file")
+  check(p_.send(:entrypoints, dir, "demo-other").empty?, "ignore unrelated nested files")
+
+  top = %w[a b].map { |name| File.join(lib, "#{name}.rb") }
+  top.each { |file| File.write(file, "") }
+  check(p_.send(:entrypoints, dir, "demo-kit") == top, "preserve the top-level fallback")
+  exact = File.join(lib, "demo-kit.rb")
+  File.write(exact, "")
+  check(p_.send(:entrypoints, dir, "demo-kit") == [exact], "exact name still wins")
+end
+
+puts "require-only verification needs something to load"
+Dir.mktmpdir("no-entry") do |dir|
+  engine = Object.new
+  def engine.ensure! = nil
+  def engine.rev = "test"
+  ledger = Bundler::Spinel::Ledger.new(path: File.join(dir, "ledger.jsonl"))
+  verifier = Bundler::Spinel::Verifier.new(engine, ledger)
+  def verifier.run_ruby(*) = ["", "", true]
+  def verifier.run_spinel(*) = ["", "", true]
+
+  [false, true].each do |full|
+    result = verifier.verify("no-entry", "1", dir, full: full)
+    check(result.rejected? && result.reasons.include?("no-entrypoint"), "empty require list, full=#{full}")
+  end
+  FileUtils.mkdir_p(File.join(dir, "lib"))
+  File.write(File.join(dir, "lib", "other.rb"), "module Other; end\n")
+  check(verifier.verify("no-entry", "1", dir, full: true).loaded?, "full verification can load other files")
+  smoke = File.join(dir, "smoke.rb")
+  File.write(smoke, "require_relative 'lib/other'\np Other\n")
+  check(verifier.verify("no-entry", "1", dir, smoke: smoke).verified?, "explicit smoke can load its own files")
+end
+
 puts(@fails.zero? ? "all checks passed" : "#{@fails} FAILED")
 exit(@fails.zero? ? 0 : 1)

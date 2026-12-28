@@ -323,5 +323,41 @@ section "build_env: darwin+cmake gets SDK libc++ include path (#21)" do
   end
 end
 
+section "build-unit: vendor must fail when enabled patches drift (#27)" do
+  Dir.mktmpdir("vendor-patches") do |dir|
+    Dir.chdir(dir) do
+      FileUtils.mkdir_p(%w[src/unit src/lib])
+      File.write("src/lib/tiny.rb", "module Tiny; end\n")
+      File.write("Gemfile", "gem 'tiny', path: 'src'\n")
+      File.write("Gemfile.lock", "PATH\n  remote: src\n  specs:\n    tiny (1.0)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  tiny!\n")
+      File.write("src/unit/Makefile", "all:\n\t@cp input output\n")
+      File.write("src/spinel-ext.json", JSON.dump([
+        { name: "tiny", optional: true, build: { tool: "make", dir: "unit", patches: ["*.patch"], artifacts: ["output"] } }
+      ]))
+      File.write("src/01.patch", "--- a/input\n+++ b/input\n@@ -1 +1 @@\n-before\n+after\n")
+      run = lambda do |*args|
+        Open3.capture2e(RbConfig.ruby, File.expand_path("../exe/spinel-compat", __dir__), "vendor", *args)
+      end
+      File.write("src/unit/input", "drift\n")
+      out, status = run.call
+      check(status.exitstatus == 1 && out.include?("tiny") && out.include?("01.patch"), "report patch drift and exit 1")
+      check(!File.exist?("vendor/spinel/deps.rb"), "do not publish deps.rb after failed patches")
+
+      out, status = run.call("--no-ext", "tiny")
+      check(status.success?, "explicitly disabled extension skips its patches")
+      %w[before after].each do |input|
+        File.write("src/unit/input", "#{input}\n")
+        out, status = run.call
+        check(status.success? && File.read("vendor/spinel/tiny/unit/output") == "after\n", "build from #{input}")
+      end
+
+      File.write("src/unit/input", "before\n")
+      File.write("src/02.patch", "--- a/input\n+++ b/input\n@@ -1 +1 @@\n-missing\n+end\n")
+      out, status = run.call
+      check(status.exitstatus == 1 && out.include?("02.patch"), "second patch fails after a clean first patch")
+    end
+  end
+end
+
 puts(@fails.zero? ? "\nALL PASS" : "\n#{@fails} FAILURE(S)")
 exit(@fails.zero? ? 0 : 1)

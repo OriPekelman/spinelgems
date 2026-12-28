@@ -424,16 +424,14 @@ module Bundler
             patches.each do |abs|
               out, st = Open3.capture2e("git", "-C", ven_dir, "apply", abs)
               unless st.success?
-                warn "[vendor] patch failed (#{entry['name']}): #{File.basename(abs)}: #{out.lines.last(2).join.strip}"
-                return nil
+                raise Error, "patch failed (#{entry['name']}): #{File.basename(abs)}: #{out.lines.last(2).join.strip}"
               end
             end
           else
             _, stacked = Open3.capture2e("git", "-C", ven_dir, "apply", "--reverse", "--check", patches.last)
             unless stacked.success?
-              warn "[vendor] patches for #{entry['name']} neither apply (pristine) nor " \
-                   "reverse-apply (already patched) — source tree drifted from the patch set"
-              return nil
+              raise Error, "patches for #{entry['name']} do not match the source tree: " \
+                           "cannot apply #{File.basename(patches.first)} or reverse #{File.basename(patches.last)}"
             end
             # already-patched working tree: nothing to do
           end

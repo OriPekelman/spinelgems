@@ -45,9 +45,16 @@ module Bundler
       # contains .rbs files; a String is an explicit root; nil/false disables.
       def verify(gem_name, version, dir, smoke: nil, full: false, rbs: :auto)
         @engine.ensure!
+        source = harness_source(gem_name, dir, smoke, full)
+        unless source
+          return @ledger.record(@ledger.build(
+            gem: gem_name, version: version, rev: @engine.rev,
+            verdict: "rejected", reasons: ["no-entrypoint"], probe: full ? "verify-full" : "verify"
+          ))
+        end
         rbs_root = resolve_rbs_root(dir, rbs)
         harness = File.join(dir, HARNESS)
-        File.write(harness, harness_source(gem_name, dir, smoke, full))
+        File.write(harness, source)
 
         ruby_out, ruby_err, ruby_ok = run_ruby(harness, dir)
         spin_out, spin_err, spin_ok = run_spinel(harness, rbs_root, include_root(dir))
@@ -157,6 +164,9 @@ module Bundler
         elsif entry
           src << %{require_relative "#{entry}"\n}
         end
+        # A matching success marker alone cannot prove that the gem loaded.
+        return nil if src.empty? && !smoke
+
         src << body << "\n"
         src
       end

@@ -318,7 +318,8 @@ module Bundler
       end
 
       # The gem's conventional require targets: lib/<name>.rb, else top-level
-      # lib/*.rb. Spinel inlines their require_relatives, so compiling the entry
+      # lib/*.rb, then lib/a/b.rb for a-b when no top-level files exist.
+      # Spinel inlines their require_relatives, so compiling the entry
       # pulls in the whole tree. Spin package shape (spin.toml at the root):
       # the require root IS the root — <name>.rb beside <name>/, no lib/.
       def entrypoints(dir, gem_name)
@@ -336,7 +337,11 @@ module Bundler
         main = File.join(lib, "#{gem_name}.rb")
         return [main] if File.exist?(main)
 
-        Dir[File.join(lib, "*.rb")]
+        files = Dir[File.join(lib, "*.rb")]
+        return files unless files.empty? && gem_name.include?("-")
+
+        nested = File.join(lib, "#{gem_name.tr('-', '/')}.rb")
+        File.file?(nested) ? [nested] : []
       end
 
       def static_signal(dir, gem_name = nil)
